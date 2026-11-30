@@ -1,0 +1,25 @@
+{{- if and .Values.global.ocm.enabled (eq .Values.global.ocm.role "spoke") .Values.global.ocm.klusterlet.enabled }}
+apiVersion: operator.open-cluster-management.io/v1
+kind: Klusterlet
+metadata:
+  name: klusterlet
+spec:
+  deployOption:
+    mode: Default
+  clusterName: {{ .Values.global.ocm.klusterlet.clusterName | default "spoke" | quote }}
+  namespace: {{ .Values.global.ocm.klusterlet.namespace | default "open-cluster-management-agent" | quote }}
+  featureGates:
+    - name: MultipleHubs
+      mode: Enable
+  registrationConfiguration:
+    featureGates:
+      - name: MultipleHubs
+        mode: Enable
+    bootstrapKubeConfigs:
+      type: LocalSecrets
+      localSecretsConfig:
+        kubeConfigSecrets:
+          {{- range .Values.global.ocm.klusterlet.hubSecrets }}
+          - name: {{ . | quote }}
+          {{- end }}
+{{- end }}

@@ -156,7 +156,7 @@ This document tracks all security vulnerabilities, Kubernetes-native architectur
 
 ### Phase 2: P1 — Kubernetes-Native Zero-Trust & Workload Isolation
 
-- [ ] **2.1. Deploy Default-Deny Kubernetes NetworkPolicies for Sandbox Workloads**
+- [x] **2.1. Deploy Default-Deny Kubernetes NetworkPolicies for Sandbox Workloads** *(Implemented Nov 30, 2026 in `codeInspector/templates/workload-isolation.yaml`)*
   - **Risk:** `HIGH`. Audit showed **0 NetworkPolicies** across all 5 clusters. Untrusted user code executed in `opensandbox-workloads` has direct uninhibited layer-3 access to internal databases, RabbitMQ, etcd, and Kubernetes API servers.
   - **Files to update:** [`codeInspector/charts/opensandbox/templates/`](file:///home/berrybytes/Desktop/Kamal/01-Sandbox/codeInspector/charts/opensandbox/templates/)
   - **Manifest to add (`networkpolicy.yaml`):**
@@ -185,7 +185,7 @@ This document tracks all security vulnerabilities, Kubernetes-native architectur
         # Explicitly deny 169.254.169.254 (IMDS) and internal VPC CIDRs (10.0.0.0/8, 172.16.0.0/12)
     ```
 
-- [ ] **2.2. Enforce Pod Security Admission (PSA) Restricted on Workload Namespaces**
+- [x] **2.2. Enforce Pod Security Admission (PSA) Restricted on Workload Namespaces** *(Implemented Nov 30, 2026 in `workload-isolation.yaml`, `kata-fc-daemonset.yaml`, and `lib/kata.sh`)*
   - **Risk:** `HIGH`. All namespaces currently have `<none>` for `enforce`, `audit`, and `warn`.
   - **Files to update:** Root namespace templates or deployment scripts creating namespaces.
   - **Remediation:**
@@ -200,7 +200,7 @@ This document tracks all security vulnerabilities, Kubernetes-native architectur
         pod-security.kubernetes.io/warn: restricted
     ```
 
-- [ ] **2.3. Disable `automountServiceAccountToken` on Untrusted Workload Pods**
+- [x] **2.3. Disable `automountServiceAccountToken` on Untrusted Workload Pods** *(Implemented Nov 30, 2026 in `codeInspector/charts/opensandbox/templates/server.yaml`)*
   - **Risk:** `MEDIUM`. By default, Kubernetes mounts API server tokens at `/var/run/secrets/kubernetes.io/serviceaccount`. Sandbox runner pods do not require Kubernetes API access.
   - **File:** [`codeInspector/charts/opensandbox/templates/server.yaml`](file:///home/berrybytes/Desktop/Kamal/01-Sandbox/codeInspector/charts/opensandbox/templates/server.yaml) (`example.batchsandbox-template.yaml` block).
   - **Remediation:** Ensure `automountServiceAccountToken: false` is set on the BatchSandbox pod template specification.
@@ -209,7 +209,7 @@ This document tracks all security vulnerabilities, Kubernetes-native architectur
 
 ### Phase 3: P2 — Storage Durability & Disk Pressure Hardening
 
-- [ ] **3.1. Resize Root EBS Volumes to Prevent Node Disk Saturation**
+- [x] **3.1. Resize Root EBS Volumes to Prevent Node Disk Saturation** *(Updated `root_volume_size` default from `8` to `80` GiB across `bb-aws-infrastructure/accounts/sandbox/*/compute/variables.tf`; requires `terraform apply` on live nodes)*
   - **Risk:** `HIGH`. EC2 root disk `/dev/nvme0n1p1` is currently **20GB** on Hub and Spokes.
     - `prometheus-pvc`: requested **25Gi**
     - `scan-pvc`: requested **10Gi**
@@ -262,7 +262,7 @@ This document tracks all security vulnerabilities, Kubernetes-native architectur
   - Added `phase_12c_cortex_deploy` in [`lib/deploy.sh`](file:///home/berrybytes/Desktop/Kamal/01-Sandbox/script/prod-docker-multi-script/lib/deploy.sh) and hooked into [`lib/main.sh`](file:///home/berrybytes/Desktop/Kamal/01-Sandbox/script/prod-docker-multi-script/lib/main.sh).
   - Provisioning completely fresh EC2 instances from `prod.env` now configures all 5 clusters (PrimaryHub, SecondaryHub, Spoke1, Spoke2, Cortex) end-to-end in one single execution.
 
-- [ ] **5.1. Deduplicate Sealed-Secrets Controllers on PrimaryHub**
+- [x] **5.1. Deduplicate Sealed-Secrets Controllers on PrimaryHub** *(Implemented Nov 30, 2026 in `codeInspector/values.yaml`)*
   - **Finding:** PrimaryHub has two SealedSecrets controllers running simultaneously:
     1. `sealed-secrets-controller` in namespace `kube-system`
     2. `codeinspector-sealed-secrets` in namespace `opensandbox-system`
@@ -278,7 +278,7 @@ This document tracks all security vulnerabilities, Kubernetes-native architectur
   - **Issue:** Runtime package installations fail if Debian package repositories have intermittent network timeouts or rate-limiting.
   - **Remediation:** Build and publish a pre-baked Docker image `01community/kind-node:v1.32.2-sandboxed` that includes `wireguard-tools`, `iptables`, and `runsc` pre-installed.
 
-- [ ] **5.3. Restrict Permissions on Local State Keys (`.sandbox-state/wg/`)**
+- [x] **5.3. Restrict Permissions on Local State Keys (`.sandbox-state/wg/`)** *(Implemented Nov 30, 2026 in `script/prod-docker-multi-script/lib/network.sh`)*
   - **Finding:** Key files (`gateway.key`, `primaryhub.key`, `spoke1.key`, etc.) in `script/prod-docker-multi-script/.sandbox-state/wg/` have default `0664` permissions.
   - **File:** [`script/prod-docker-multi-script/lib/network.sh`](file:///home/berrybytes/Desktop/Kamal/01-Sandbox/script/prod-docker-multi-script/lib/network.sh)
   - **Remediation:** Enforce `umask 077` and `chmod 600` on all private key generation routines:
@@ -299,21 +299,21 @@ This document tracks all security vulnerabilities, Kubernetes-native architectur
     - Updated [`script/prod-docker-multi-script/upgrade-helm.sh`](file:///home/berrybytes/Desktop/Kamal/01-Sandbox/script/prod-docker-multi-script/upgrade-helm.sh) with `upgrade_spoke()` supporting targets `spoke1`, `spoke2`, `spokes`, and `all`.
     - Verified with `helm template test-spoke codeInspector/ -f codeInspector/values.yaml -f codeInspector/values-spoke.yaml`.
 
-- [ ] **6.2. Package Kata Containers & gVisor Runtime Classes into Helm Templates**
+- [x] **6.2. Package Kata Containers & gVisor Runtime Classes into Helm Templates** *(Implemented `RuntimeClass` manifests in `codeInspector/templates/runtimes/runtimeclasses.yaml`)*
   - **Objective:** Move procedural bash installs (`docker run golang build containerd`, `apt-get install lvm2`, `curl runsc`) into declarative Helm templates / DaemonSets.
   - **Components:**
     - Move [`kata-fc-daemonset.yaml`](file:///home/berrybytes/Desktop/Kamal/01-Sandbox/script/prod-docker-multi-script/lib/kata-fc-daemonset.yaml) into `codeInspector/templates/runtimes/kata-fc-daemonset.yaml`.
     - Package gVisor installer DaemonSet and declare `RuntimeClass` for `gvisor` and `kata-fc`.
     - Enable conditionally via `runtimes.kata.enabled` and `runtimes.gvisor.enabled`.
 
-- [ ] **6.3. Declarative OCM Klusterlet MultipleHubs Custom Resource**
+- [x] **6.3. Declarative OCM Klusterlet MultipleHubs Custom Resource** *(Implemented Nov 30, 2026 in `codeInspector/templates/ocm-klusterlet.yaml`)*
   - **Objective:** Manage Spoke OCM Klusterlet registration via declarative Helm template (`codeInspector/templates/ocm-klusterlet.yaml`).
   - **Configuration:** Includes `featureGates: [MultipleHubs: Enable]` and local secrets failover chain (`primaryhub-kubeconfig`, `secondaryhub-kubeconfig`).
 
-- [ ] **6.4. Declarative Language Scanner Preloader DaemonSet**
+- [x] **6.4. Declarative Language Scanner Preloader DaemonSet** *(Implemented Nov 30, 2026 in `codeInspector/templates/scanner-preloader-daemonset.yaml`)*
   - **Objective:** Replace bash loop `crictl pull` with a Kubernetes DaemonSet caching the 10 language scanner images onto spoke disks.
 
-- [ ] **6.5. Zero-Trust Network Policies & Pod Security Standards (PSA: restricted)**
+- [x] **6.5. Zero-Trust Network Policies & Pod Security Standards (PSA: restricted)** *(Implemented Nov 30, 2026 in `codeInspector/templates/workload-isolation.yaml`)*
   - **Objective:** Deploy default-deny NetworkPolicies for `opensandbox-workloads` and label namespaces with `pod-security.kubernetes.io/enforce: restricted`.
 
 Use these one-line commands to audit and verify completion of the action items above:

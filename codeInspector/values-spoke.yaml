@@ -16,6 +16,13 @@ global:
     enabled: true
     role: "spoke"
     clusterSet: "sandbox-spokes"
+    klusterlet:
+      enabled: true
+      clusterName: "spoke"
+      namespace: "open-cluster-management-agent"
+      hubSecrets:
+        - "primaryhub-kubeconfig"
+        - "secondaryhub-kubeconfig"
 
 # ── Disable Hub-Only Ingress & Management Gateways ───────────
 agentgateway:
@@ -53,6 +60,10 @@ opensandboxResourcePool:
 
 # ── Enable Local Decryption for Spoke Workloads ───────────────
 sealed-secrets:
+  enabled: true
+
+# ── Enable Scanner Image Preloader DaemonSet on Spokes ────────
+scannerPreloader:
   enabled: true
 
 # ── Kubernetes-Native Node Network Agent (WireGuard Mesh) ─────

@@ -20,6 +20,13 @@ global:
     secondaryHubIp: "10.9.9.20"
     clusterSet: "sandbox-spokes"
     placementName: "sandbox-spoke-placement"
+    klusterlet:
+      enabled: false
+      clusterName: "spoke"
+      namespace: "open-cluster-management-agent"
+      hubSecrets:
+        - "primaryhub-kubeconfig"
+        - "secondaryhub-kubeconfig"
     spokes:
       - name: "spoke-us-east-1"
         region: "us-east-1"
@@ -248,6 +255,13 @@ opensandbox:
     enabled: true
     clusterSet: "sandbox-spokes"
     placementName: "sandbox-spoke-placement"
+    klusterlet:
+      enabled: false
+      clusterName: "spoke"
+      namespace: "open-cluster-management-agent"
+      hubSecrets:
+        - "primaryhub-kubeconfig"
+        - "secondaryhub-kubeconfig"
     targetSpokes:
       - name: "spoke-us-east-1"
         region: "us-east-1"
@@ -426,8 +440,10 @@ grafana:
 ###############################################################
 # Sealed Secrets subchart controller values
 ###############################################################
+# Disabled by default on Hub where kube-system already runs sealed-secrets-controller;
+# enabled on Spokes via values-spoke.yaml.
 sealed-secrets:
-  enabled: true
+  enabled: false
 ###############################################################
 # CloudNativePG Operator subchart values
 ###############################################################
@@ -487,3 +503,49 @@ envoy-gateway:
     host: "10.99.0.2"
     port: 80
     priority: 1
+
+###############################################################
+# Zero-Trust Workload Isolation (Phase 2 / 6.5)
+###############################################################
+workloadIsolation:
+  enabled: true
+  namespace: "opensandbox-workloads"
+  psaLevel: "restricted"
+
+###############################################################
+# Workload RuntimeClasses (gVisor & Kata Containers)
+###############################################################
+runtimes:
+  gvisor:
+    enabled: true
+  kata:
+    enabled: true
+
+###############################################################
+# Language Scanner Image Preloader DaemonSet
+###############################################################
+scannerPreloader:
+  enabled: false
+  namespace: "opensandbox-system"
+  pauseImage: "registry.k8s.io/pause:3.10"
+  images:
+    - name: python
+      image: "199012118961/01sandbox-scanner-python:dev"
+    - name: go
+      image: "199012118961/01sandbox-scanner-go:dev"
+    - name: java
+      image: "199012118961/01sandbox-scanner-java:dev"
+    - name: node
+      image: "199012118961/01sandbox-scanner-node:dev"
+    - name: k8s
+      image: "199012118961/01sandbox-scanner-k8s:dev"
+    - name: rust
+      image: "199012118961/01sandbox-scanner-rust:dev"
+    - name: shell
+      image: "199012118961/01sandbox-scanner-shell:dev"
+    - name: cpp
+      image: "199012118961/01sandbox-scanner-cpp:dev"
+    - name: ruby
+      image: "199012118961/01sandbox-scanner-ruby:dev"
+    - name: terraform
+      image: "199012118961/01sandbox-scanner-terraform:dev"

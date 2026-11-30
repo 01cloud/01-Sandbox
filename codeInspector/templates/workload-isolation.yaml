@@ -1,0 +1,33 @@
+{{- if .Values.workloadIsolation.enabled }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.workloadIsolation.namespace | default "opensandbox-workloads" }}
+  labels:
+    pod-security.kubernetes.io/enforce: {{ .Values.workloadIsolation.psaLevel | default "restricted" }}
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: {{ .Values.workloadIsolation.psaLevel | default "restricted" }}
+    pod-security.kubernetes.io/audit: {{ .Values.workloadIsolation.psaLevel | default "restricted" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sandbox-workloads-default-deny
+  namespace: {{ .Values.workloadIsolation.namespace | default "opensandbox-workloads" }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  egress:
+    # Allow DNS resolution only; block IMDS (169.254.169.254) and internal VPC/cluster CIDRs
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+{{- end }}

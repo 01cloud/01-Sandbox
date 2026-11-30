@@ -240,8 +240,18 @@ _configure_spoke_kata_fc() {
     log_fatal "${spoke}: RuntimeClass kata-fc failed to register in API."
   fi
 
-  # 7. Ensure opensandbox-workloads namespace exists
-  kubectl --context "$ctx" create namespace opensandbox-workloads --dry-run=client -o yaml | kubectl --context "$ctx" apply -f - >/dev/null 2>&1 || true
+  # 7. Ensure opensandbox-workloads namespace exists with PSA restricted enforcement
+  kubectl --context "$ctx" apply -f - >/dev/null 2>&1 << 'NS_EOF' || true
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: opensandbox-workloads
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
+NS_EOF
 
   log_success "${spoke}: Kata Firecracker successfully reconciled and active via Kubernetes native DaemonSet."
 }

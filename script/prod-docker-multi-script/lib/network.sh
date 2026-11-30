@@ -54,20 +54,29 @@ _do_phase_02_transit_network_and_wg_keys() {
     log_info "Operating in remote multi-region mode across EC2 nodes: ${PRIMARYHUB_HOST}, ${SECONDARYHUB_HOST}, ${SPOKE1_HOST}, ${SPOKE2_HOST}."
   fi
 
-  # 1. Generate WireGuard keypairs for gateway and all fleet nodes
-  local all_entities=("gateway" "${ALL_NODES[@]}")
-  for entity in "${all_entities[@]}"; do
-    if [ ! -s "${WG_DIR}/${entity}.key" ] || [ ! -s "${WG_DIR}/${entity}.pub" ]; then
-      log_info "Generating WireGuard keypair for $entity..."
-      read -r priv pub < <(python3 -c "
+  # 1. Generate WireGuard keypairs for gateway and all fleet nodes (strict 0600 permissions)
+  (
+    umask 077
+    mkdir -p "$WG_DIR"
+    chmod 700 "$WG_DIR" 2>/dev/null || true
+    local all_entities=("gateway" "${ALL_NODES[@]}")
+    for entity in "${all_entities[@]}"; do
+      if [ ! -s "${WG_DIR}/${entity}.key" ] || [ ! -s "${WG_DIR}/${entity}.pub" ]; then
+        log_info "Generating WireGuard keypair for $entity..."
+        read -r priv pub < <(python3 -c "
 from cryptography.hazmat.primitives.asymmetric import x25519
 import base64
 k = x25519.X25519PrivateKey.generate()
 print(f'{base64.b64encode(k.private_bytes_raw()).decode()} {base64.b64encode(k.public_key().public_bytes_raw()).decode()}')
 ")
-      echo "$priv" > "${WG_DIR}/${entity}.key"
-      echo "$pub"  > "${WG_DIR}/${entity}.pub"
-    fi
+        echo "$priv" > "${WG_DIR}/${entity}.key"
+        echo "$pub"  > "${WG_DIR}/${entity}.pub"
+      fi
+      chmod 600 "${WG_DIR}/${entity}.key" 2>/dev/null || true
+    done
+  )
+  local all_entities=("gateway" "${ALL_NODES[@]}")
+  for entity in "${all_entities[@]}"; do
     WG_PRIV[$entity]=$(tr -d '\r\n' < "${WG_DIR}/${entity}.key")
     WG_PUB[$entity]=$(tr -d '\r\n'  < "${WG_DIR}/${entity}.pub")
   done

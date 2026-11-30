@@ -189,6 +189,7 @@ data:
           labels:
             app: opensandbox-sandbox
         spec:
+          automountServiceAccountToken: false
           runtimeClassName: gvisor
           restartPolicy: Never
           tolerations:
