@@ -206,7 +206,7 @@ This document tracks all security vulnerabilities, Kubernetes-native architectur
   - **Remediation:** Ensure `automountServiceAccountToken: false` is set on the BatchSandbox pod template specification.
 
 ---
-
+02
 ### Phase 3: P2 — Storage Durability & Disk Pressure Hardening
 
 - [x] **3.1. Resize Root EBS Volumes to Prevent Node Disk Saturation** *(Updated `root_volume_size` default from `8` to `80` GiB across `bb-aws-infrastructure/accounts/sandbox/*/compute/variables.tf`; requires `terraform apply` on live nodes)*
