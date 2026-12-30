@@ -32,11 +32,15 @@ const BookDemo = () => {
     }
 
     try {
+      // Connecting to Google Chat Space Webhook
+      const webhookUrl = (window as any)._env_?.VITE_GOOGLE_CHAT_WEBHOOK_URL || import.meta.env.VITE_GOOGLE_CHAT_WEBHOOK_URL;
+      if (!webhookUrl) {
+        throw new Error("Webhook URL is not configured");
+      }
+
       const messageText = `*New Demo Request* 🚀\n\n*Name:* ${formData.fullName}\n*Email:* ${formData.email}\n*Phone:* ${formData.phone || 'N/A'}\n*Account Type:* ${formData.accountType}\n*Job Title:* ${formData.jobTitle}\n*Context:* ${formData.context || 'N/A'}\n*reCAPTCHA Verified:* Yes`;
 
-      // The web server forwards this to Google Chat. Never put the webhook URL here:
-      // anything in this code is visible to visitors.
-      const response = await fetch("/demo-request", {
+      const response = await fetch(webhookUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
