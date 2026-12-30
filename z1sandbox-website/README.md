@@ -152,12 +152,14 @@ You can deploy the contents of `dist/` to any static host (Vercel, Netlify, Clou
 The website is integrated with **Google Chat Webhooks** for lead delivery and **Google reCAPTCHA** for spam protection.
 
 ### 1. Booking a Demo (Google Chat)
-The "Book a Demo" form sends requests directly to a Google Chat Space webhook. To configure your destination:
+The "Book a Demo" form posts to `/demo-request`. The website's nginx server forwards it to Google Chat, so the webhook URL never reaches the browser.
 1. Get a webhook URL from your Google Chat space.
-2. In local development, add it to `.env`:
+2. Set it as a runtime variable on the container, or in `.env` for Docker Compose:
    ```env
-   VITE_GOOGLE_CHAT_WEBHOOK_URL=your_webhook_url
+   GOOGLE_CHAT_WEBHOOK_URL=your_webhook_url
    ```
+
+The webhook URL is a secret. Never give it the `VITE_` prefix: those values are public. The form can't send requests under `npm run dev`; use Docker Compose to test it.
 
 ### 2. Spam Protection (reCAPTCHA)
 The form is protected by an invisible Honeypot field and a reCAPTCHA checkbox. To move from testing to production:
@@ -168,14 +170,17 @@ The form is protected by an invisible Honeypot field and a reCAPTCHA checkbox. T
    VITE_RECAPTCHA_SITE_KEY=your_production_site_key
    ```
 
-### 3. Docker / ECS Production Build
-Because Vite statically embeds environment variables at build-time, you must pass BOTH the reCAPTCHA site key and the Google Chat Webhook URL as `--build-arg` flags when building the Docker image for your ECS deployment:
+### 3. Docker Production Build
+Build one image for every environment, and pass settings when the container starts (see `docker-compose.yml` for the full list). Don't pass them as `--build-arg`.
 
 ```bash
-docker build \
-  --build-arg VITE_RECAPTCHA_SITE_KEY=your_production_site_key \
-  --build-arg VITE_GOOGLE_CHAT_WEBHOOK_URL="your_webhook_url" \
-  -t your-ecr-repo-name:latest .
+docker build -t z1-sandboxweb:latest .
+```
+
+Don't override the container's start command. If your platform requires one, use:
+
+```bash
+/docker-entrypoint.sh nginx -g 'daemon off;'
 ```
 
 ---
