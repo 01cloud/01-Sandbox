@@ -3,8 +3,7 @@
 #
 # Compose reads .env from this folder and passes these values to the container,
 # which writes them into env-config.js at startup (docker/40-env-config.sh).
-# Everything in that file is public, so never add secrets (such as
-# VITE_GOOGLE_CHAT_WEBHOOK_URL) here.
+# Everything named VITE_ is public, so never use that prefix for a secret.
 
 services:
   web:
@@ -19,4 +18,6 @@ services:
       VITE_RECAPTCHA_SITE_KEY: "${VITE_RECAPTCHA_SITE_KEY:-}"
       VITE_ENABLE_DEV_MODE: "${VITE_ENABLE_DEV_MODE:-false}"
       VITE_DASHBOARD_BACKENDS_JSON: "${VITE_DASHBOARD_BACKENDS_JSON:-}"
+      # Secret: stays in the container (docker/50-demo-request.sh)
+      GOOGLE_CHAT_WEBHOOK_URL: "${GOOGLE_CHAT_WEBHOOK_URL:-}"
     restart: unless-stopped
