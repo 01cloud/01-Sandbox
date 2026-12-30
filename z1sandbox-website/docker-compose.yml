@@ -1,30 +1,22 @@
 # Start:                 docker compose up -d
 # After changing .env:   docker compose up -d --force-recreate
 #
-# Compose reads .env from this folder and writes the values into env-config.js,
-# which the site loads in the browser. Everything in that file is public, so
-# never add secrets (such as VITE_GOOGLE_CHAT_WEBHOOK_URL) here.
+# Compose reads .env from this folder and passes these values to the container,
+# which writes them into env-config.js at startup (docker/40-env-config.sh).
+# Everything in that file is public, so never add secrets (such as
+# VITE_GOOGLE_CHAT_WEBHOOK_URL) here.
 
 services:
   web:
     image: z1-sandboxweb:latest
     ports:
       - "${WEB_PORT:-8080}:8080"
-    configs:
-      - source: env-config
-        target: /usr/share/nginx/html/env-config.js
-        mode: 0444
+    environment:
+      VITE_AUTH0_DOMAIN: "${VITE_AUTH0_DOMAIN:?set it in .env}"
+      VITE_AUTH0_CLIENT_ID: "${VITE_AUTH0_CLIENT_ID:?set it in .env}"
+      VITE_AUTH0_AUDIENCE: "${VITE_AUTH0_AUDIENCE:-}"
+      VITE_API_BASE_URL: "${VITE_API_BASE_URL:?set it in .env}"
+      VITE_RECAPTCHA_SITE_KEY: "${VITE_RECAPTCHA_SITE_KEY:-}"
+      VITE_ENABLE_DEV_MODE: "${VITE_ENABLE_DEV_MODE:-false}"
+      VITE_DASHBOARD_BACKENDS_JSON: "${VITE_DASHBOARD_BACKENDS_JSON:-}"
     restart: unless-stopped
-
-configs:
-  env-config:
-    content: |
-      window._env_ = {
-        VITE_AUTH0_DOMAIN: "${VITE_AUTH0_DOMAIN:?set it in .env}",
-        VITE_AUTH0_CLIENT_ID: "${VITE_AUTH0_CLIENT_ID:?set it in .env}",
-        VITE_AUTH0_AUDIENCE: "${VITE_AUTH0_AUDIENCE:-}",
-        VITE_API_BASE_URL: "${VITE_API_BASE_URL:?set it in .env}",
-        VITE_RECAPTCHA_SITE_KEY: "${VITE_RECAPTCHA_SITE_KEY:-}",
-        VITE_ENABLE_DEV_MODE: "${VITE_ENABLE_DEV_MODE:-false}",
-        VITE_DASHBOARD_BACKENDS_JSON: String.raw`${VITE_DASHBOARD_BACKENDS_JSON:-}`
-      };
