@@ -8,6 +8,7 @@ global:
   allowedIps:
     - "110.44.123.206"
     - "10."
+    - "172."
     - "127.0.0.1"
     - "::1"
   ocm:
@@ -19,6 +20,13 @@ global:
     secondaryHubIp: "10.9.9.20"
     clusterSet: "sandbox-spokes"
     placementName: "sandbox-spoke-placement"
+    klusterlet:
+      enabled: false
+      clusterName: "spoke"
+      namespace: "open-cluster-management-agent"
+      hubSecrets:
+        - "primaryhub-kubeconfig"
+        - "secondaryhub-kubeconfig"
     spokes:
       - name: "spoke-us-east-1"
         region: "us-east-1"
@@ -141,7 +149,7 @@ apiServer:
     replicaCount: 1
     image:
       repository: 01community/01sandbox-api
-      tag: "v0.7.12"
+      tag: "v0.7.13"
       pullPolicy: IfNotPresent
     resources:
       requests:
@@ -247,6 +255,13 @@ opensandbox:
     enabled: true
     clusterSet: "sandbox-spokes"
     placementName: "sandbox-spoke-placement"
+    klusterlet:
+      enabled: false
+      clusterName: "spoke"
+      namespace: "open-cluster-management-agent"
+      hubSecrets:
+        - "primaryhub-kubeconfig"
+        - "secondaryhub-kubeconfig"
     targetSpokes:
       - name: "spoke-us-east-1"
         region: "us-east-1"
@@ -285,7 +300,7 @@ opensandbox:
     runtimeClassName: "gvisor"
     image:
       repository: 01community/01sandbox-opensandbox-server
-      tag: "v0.7.11"
+      tag: "v0.7.12"
       pullPolicy: IfNotPresent
     resources:
       requests:
@@ -323,8 +338,13 @@ opensandboxResourcePool:
 # Prometheus component values
 ###############################################################
 prometheus:
-  enabled: false
-  namespace: monitoring
+  enabled: true
+  namespace: opensandbox-system
+  clusterName: "primaryhub"
+  clusterRole: "hub"
+  retention: "7d"
+  cnpgMetrics:
+    enabled: true
   apiServerNamespace: opensandbox-system
   apiServerServiceName: sandbox-api-service
   apiServerPort: 80
@@ -337,17 +357,23 @@ prometheus:
   ingressHostnames:
     - api-sandbox.01security.com
     - 10.0.10.9
+    - dipper-shun-glowing.ngrok-free.dev
   ingressPath: "/prometheus"
   image:
     repository: prom/prometheus
     tag: "v2.54.1"
     pullPolicy: IfNotPresent
   persistence:
-    enabled: false
+    enabled: true
     pvcName: "prometheus-pvc"
+    storageClass: "standard"
+    size: "25Gi"
   service:
     type: ClusterIP
     port: 9090
+    nodePort:
+      enabled: true
+      port: 30900
   resources:
     requests:
       cpu: "100m"
@@ -355,22 +381,42 @@ prometheus:
     limits:
       cpu: "500m"
       memory: "512Mi"
+  auth:
+    enabled: true
+    remoteWrite:
+      username: "prometheus-rw"
+      hashedPassword: "$2y$10$XNVJltW/XwJnMEwAxlcUo.mcQWUhIJrlqLONxd9Xn8etCITQkHo5O"
+      plainPassword: "PrometheusRemoteWriteSecure2026!"
 ###############################################################
 # Grafana component values
 ###############################################################
 grafana:
-  enabled: false
-  namespace: monitoring
-  prometheusNamespace: monitoring
+  enabled: true
+  namespace: opensandbox-system
+  prometheusNamespace: opensandbox-system
   prometheusServiceName: prometheus-service
   prometheusPort: 9090
+  prometheusAuth:
+    enabled: true
+    username: "prometheus-rw"
+    password: "PrometheusRemoteWriteSecure2026!"
   replicaCount: 1
+  remoteClusters:
+    secondaryhub:
+      prometheusUrl: "http://10.99.0.2:30900"
+    spoke1:
+      prometheusUrl: "http://10.99.0.3:30900"
+    spoke2:
+      prometheusUrl: "http://10.99.0.4:30900"
+    spoke3:
+      prometheusUrl: "http://10.99.0.5:30900"
   ingressRoute:
     enabled: true
   ingressHost: "api-sandbox.01security.com"
   ingressHostnames:
     - api-sandbox.01security.com
     - 10.0.10.9
+    - dipper-shun-glowing.ngrok-free.dev
   ingressPath: "/grafana"
   image:
     repository: grafana/grafana
@@ -383,7 +429,7 @@ grafana:
     type: NodePort
     port: 3000
     nodePort: 32000
-  adminPassword: "admin"
+  adminPassword: "sandbox-admin"
   resources:
     requests:
       cpu: "100m"
@@ -394,8 +440,10 @@ grafana:
 ###############################################################
 # Sealed Secrets subchart controller values
 ###############################################################
+# Disabled by default on Hub where kube-system already runs sealed-secrets-controller;
+# enabled on Spokes via values-spoke.yaml.
 sealed-secrets:
-  enabled: true
+  enabled: false
 ###############################################################
 # CloudNativePG Operator subchart values
 ###############################################################
@@ -403,6 +451,10 @@ cloudnative-pg:
   enabled: true
   crds:
     create: false
+  podAnnotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8080"
+    prometheus.io/path: "/metrics"
   webhook:
     mutating:
       failurePolicy: Ignore
@@ -415,3 +467,85 @@ nodeNetworkAgent:
   enabled: true
   namespace: kube-system
   image: "alpine:3.19"
+  syncInterval: 60
+  awsRegion: "us-east-1"
+  autoDisableHostCron: true
+
+###############################################################
+# Cortex TSDB Long-Term S3 Storage subchart values
+###############################################################
+cortex:
+  enabled: false
+  persistence:
+    enabled: true
+    size: "30Gi"
+  s3:
+    bucket: "01-sandbox-cortex-storage"
+    region: "us-east-1"
+
+###############################################################
+# Envoy Gateway Multi-Cluster Failover Ingress subchart values
+###############################################################
+envoy-gateway:
+  enabled: false
+  replicaCount: 1
+  service:
+    type: NodePort
+    httpPort: 80
+    nodePort: 30080
+    adminPort: 9901
+    adminNodePort: 30901
+  primaryHub:
+    host: "10.99.0.1"
+    port: 80
+    priority: 0
+  secondaryHub:
+    host: "10.99.0.2"
+    port: 80
+    priority: 1
+
+###############################################################
+# Zero-Trust Workload Isolation (Phase 2 / 6.5)
+###############################################################
+workloadIsolation:
+  enabled: true
+  namespace: "opensandbox-workloads"
+  psaLevel: "restricted"
+
+###############################################################
+# Workload RuntimeClasses (gVisor & Kata Containers)
+###############################################################
+runtimes:
+  gvisor:
+    enabled: true
+  kata:
+    enabled: true
+
+###############################################################
+# Language Scanner Image Preloader DaemonSet
+###############################################################
+scannerPreloader:
+  enabled: false
+  namespace: "opensandbox-system"
+  pauseImage: "registry.k8s.io/pause:3.10"
+  images:
+    - name: python
+      image: "199012118961/01sandbox-scanner-python:dev"
+    - name: go
+      image: "199012118961/01sandbox-scanner-go:dev"
+    - name: java
+      image: "199012118961/01sandbox-scanner-java:dev"
+    - name: node
+      image: "199012118961/01sandbox-scanner-node:dev"
+    - name: k8s
+      image: "199012118961/01sandbox-scanner-k8s:dev"
+    - name: rust
+      image: "199012118961/01sandbox-scanner-rust:dev"
+    - name: shell
+      image: "199012118961/01sandbox-scanner-shell:dev"
+    - name: cpp
+      image: "199012118961/01sandbox-scanner-cpp:dev"
+    - name: ruby
+      image: "199012118961/01sandbox-scanner-ruby:dev"
+    - name: terraform
+      image: "199012118961/01sandbox-scanner-terraform:dev"

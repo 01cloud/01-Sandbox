@@ -238,7 +238,8 @@ def get_proxy_router(state, validate_token: Callable) -> APIRouter:
                 await stop_log_polling(done_event, poller_task)
 
             critical_count = high_count = medium_count = low_count = info_count = 0
-            findings = data.get("findings", [])
+            report = data.get("report") if isinstance(data.get("report"), dict) else {}
+            findings = data.get("findings") or report.get("findings") or []
             for f in findings:
                 sev = str(f.get("severity", "INFO")).upper()
                 if "CRITICAL" in sev:
@@ -274,6 +275,14 @@ def get_proxy_router(state, validate_token: Callable) -> APIRouter:
                         pass
 
             detail_dict = dict(data)
+            detail_dict["findings"] = findings
+            if "report" not in detail_dict or not detail_dict["report"]:
+                detail_dict["report"] = report or {"findings": findings}
+            elif (
+                isinstance(detail_dict["report"], dict)
+                and "findings" not in detail_dict["report"]
+            ):
+                detail_dict["report"]["findings"] = findings
             detail_dict["critical_count"] = critical_count
             detail_dict["high_count"] = high_count
             detail_dict["medium_count"] = medium_count
@@ -365,7 +374,10 @@ def get_proxy_router(state, validate_token: Callable) -> APIRouter:
                 medium_count = 0
                 low_count = 0
                 info_count = 0
-                findings = data.get("findings", [])
+                report = (
+                    data.get("report") if isinstance(data.get("report"), dict) else {}
+                )
+                findings = data.get("findings") or report.get("findings") or []
                 for f in findings:
                     sev = str(f.get("severity", "INFO")).upper()
                     if "CRITICAL" in sev:
@@ -401,6 +413,14 @@ def get_proxy_router(state, validate_token: Callable) -> APIRouter:
                             pass
 
                 detail_dict = dict(data)
+                detail_dict["findings"] = findings
+                if "report" not in detail_dict or not detail_dict["report"]:
+                    detail_dict["report"] = report or {"findings": findings}
+                elif (
+                    isinstance(detail_dict["report"], dict)
+                    and "findings" not in detail_dict["report"]
+                ):
+                    detail_dict["report"]["findings"] = findings
                 detail_dict["critical_count"] = critical_count
                 detail_dict["high_count"] = high_count
                 detail_dict["medium_count"] = medium_count
@@ -545,15 +565,18 @@ def get_proxy_router(state, validate_token: Callable) -> APIRouter:
 
             job_status = redis_status if redis_status else job.step
 
+            calc_progress = 10
+            if job.event_log:
+                last_progress = getattr(job.event_log[-1], "progress", 10)
+                calc_progress = max(10, min(95, last_progress))
+
             jobs.append(
                 {
                     "job_id": job.job_id,
                     "job_type": job.job_type,
                     "status": job_status,
                     "progress": (
-                        100
-                        if job_status in ("DONE", "ERROR")
-                        else (len(job.event_log) * 10 if job.event_log else 10)
+                        100 if job_status in ("DONE", "ERROR") else calc_progress
                     ),
                     "stepMessage": job.event_log[-1].message if job.event_log else "",
                     "eventIndex": len(job.event_log),

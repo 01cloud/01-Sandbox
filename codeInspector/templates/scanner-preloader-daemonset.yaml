@@ -1,0 +1,35 @@
+{{- if .Values.scannerPreloader.enabled }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: scanner-image-preloader
+  namespace: {{ .Values.scannerPreloader.namespace | default "opensandbox-system" }}
+  labels:
+    app: scanner-image-preloader
+spec:
+  selector:
+    matchLabels:
+      app: scanner-image-preloader
+  template:
+    metadata:
+      labels:
+        app: scanner-image-preloader
+    spec:
+      initContainers:
+        {{- range .Values.scannerPreloader.images }}
+        - name: preload-{{ .name }}
+          image: {{ .image | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "echo preloaded {{ .image }}"]
+        {{- end }}
+      containers:
+        - name: pause
+          image: {{ .Values.scannerPreloader.pauseImage | default "registry.k8s.io/pause:3.10" | quote }}
+          resources:
+            requests:
+              cpu: "5m"
+              memory: "8Mi"
+            limits:
+              cpu: "20m"
+              memory: "16Mi"
+{{- end }}

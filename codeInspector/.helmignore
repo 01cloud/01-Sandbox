@@ -1,5 +1,8 @@
 # Exclude large CRDs and unnecessary files from release secret payload
 crds/
 charts/cloudnative-pg/templates/crds/
+manifests/
+dashboards/
+gateway/
 *.git*
 .DS_Store
