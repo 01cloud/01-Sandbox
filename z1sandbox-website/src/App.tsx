@@ -85,8 +85,12 @@ export const Auth0ProviderWithHistory = ({ children }: { children: React.ReactNo
   const audience = (window as any)._env_?.VITE_AUTH0_AUDIENCE || import.meta.env.VITE_AUTH0_AUDIENCE || "";
 
   if (!domain || !clientId) {
-    console.warn("Auth0 configuration missing: domain or clientId not set. Rendering in offline/mock mode.");
-    return <ErrorBoundary>{children}</ErrorBoundary>;
+    console.error("Missing required Auth0 configuration: domain or clientId not set.");
+    return (
+      <div data-testid="auth0-error" role="alert" className="p-8 text-center">
+        Missing required Auth0 configuration.
+      </div>
+    );
   }
 
   const onRedirectCallback = (appState: any) => {

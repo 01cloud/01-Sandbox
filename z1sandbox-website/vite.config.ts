@@ -34,9 +34,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     server: {
-      host: "::",
+      host: "localhost",
       port: 8080,
-      allowedHosts: true,
       hmr: {
         overlay: false,
       },

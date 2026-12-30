@@ -8,3 +8,7 @@ Dockerfile
 npm-debug.log
 bun.lock
 bun.lockb
+
+.env*
+env-config.prod.js
+coverage

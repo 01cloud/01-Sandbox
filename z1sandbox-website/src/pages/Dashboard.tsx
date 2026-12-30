@@ -1064,6 +1064,7 @@ const BackendKeysManagement = ({
   getAccessTokenSilently
 }: BackendKeysManagementProps) => {
   const [name, setName] = useState("");
+  const { user } = useAuth0();
   const [ttl, setTtl] = useState("days");
   const [ttlValue, setTtlValue] = useState("30");
   const [isCreating, setIsCreating] = useState(false);
