@@ -1,0 +1,105 @@
+## Lists every component, library and dependency we ship (see script/sbom/README.md)
+name: SBOM
+
+on:
+  # Called by prod.yaml on each release
+  workflow_call:
+    inputs:
+      version:
+        description: Release to attach the SBOM to
+        type: string
+        required: true
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: false
+      DOCKERHUB_TOKEN:
+        required: false
+  # The website is built by 01cloud, so it doesn't go through prod.yaml
+  push:
+    branches: [main]
+    paths:
+      - 'z1sandbox-website/**'
+  # Test changes to the SBOM itself before they are merged
+  pull_request:
+    paths:
+      - '.github/workflows/sbom.yaml'
+      - 'script/sbom/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    name: Generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TRIVY_VERSION: 0.77.0
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          # On a release, use main: it has the image tags that update-values just committed
+          ref: ${{ inputs.version && 'main' || '' }}
+          persist-credentials: false
+
+      - name: Install Trivy
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/trivy.tar.gz" \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  $RUNNER_TEMP/trivy.tar.gz" | sha256sum --check
+          sudo tar -xzf "$RUNNER_TEMP/trivy.tar.gz" -C /usr/local/bin trivy
+
+      - name: Log in to Docker Hub
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        # Avoids Docker Hub's limit on anonymous downloads
+        run: |
+          if [ -n "$DOCKERHUB_TOKEN" ]; then
+            echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          fi
+
+      - name: Generate SBOM
+        run: python3 script/sbom/generate_sbom.py --output sbom-output
+
+      - name: Show Summary
+        if: always()
+        run: cat sbom-output/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload SBOM
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom-output/
+          if-no-files-found: error
+          retention-days: 90
+
+  attach:
+    name: Attach to Release
+    needs: generate
+    # Attach what was generated even if an image could not be scanned
+    if: always() && inputs.version && needs.generate.result != 'cancelled'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download SBOM
+        uses: actions/download-artifact@v4
+        with:
+          name: sbom
+          path: sbom
+
+      - name: Attach to Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          TAG="v${VERSION#v}"
+          zip -qr "sbom-${TAG}.zip" sbom
+          cp sbom/inventory.csv "inventory-${TAG}.csv"
+          gh release upload "$TAG" "sbom-${TAG}.zip" "inventory-${TAG}.csv" --clobber

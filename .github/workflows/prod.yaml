@@ -126,6 +126,23 @@ jobs:
           {"name": "controller", "changed": "${{ needs.filter.outputs.controller }}", "values-key": "opensandbox.controller.image.tag",  "value": "__VERSION__"}
         ]
 
+  # Runs next to the deploy and never blocks it
+  sbom:
+    name: SBOM
+    needs: [release-please, update-values]
+    if: |
+      always() &&
+      needs.release-please.outputs.release_created == 'true' &&
+      needs.update-values.result == 'success'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/sbom.yaml
+    with:
+      version: ${{ needs.release-please.outputs.version }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
   deploy:
     name: Deploy
     needs: [release-please, filter, update-values]
